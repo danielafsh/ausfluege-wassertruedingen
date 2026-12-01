@@ -1,10 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>cusersdwfis-copilotsession-state78caae10-a51d-41ad-af1e-0f50cfff81b1filesvite-app</title>
+    <title>Ausflüge Wassertrüdingen</title>
+    <script>
+      const redirect = new URLSearchParams(location.search).get('__spa_route')
+      if (redirect && redirect.startsWith('/ausfluege-wassertruedingen/')) {
+        history.replaceState(null, '', redirect)
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

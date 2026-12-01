@@ -23,7 +23,9 @@ npm run preview
 
 Die Vite-Konfiguration verwendet den Basispfad `/ausfluege-wassertruedingen/`. Nach dem Push auf `main` veröffentlicht `.github/workflows/deploy.yml` die Anwendung über GitHub Pages.
 
-In den Repository-Einstellungen unter **Pages** muss als Quelle **GitHub Actions** gewählt sein.
+In den Repository-Einstellungen unter **Settings → Pages → Build and deployment → Source** muss **GitHub Actions** gewählt sein. Danach den Workflow unter **Actions → Deploy to GitHub Pages → Run workflow** starten oder eine Änderung nach `main` pushen. Die öffentliche Adresse lautet `https://danielafsh.github.io/ausfluege-wassertruedingen/`.
+
+GitHub Pages liefert bei direkten Unterseiten zunächst `404.html` aus. Diese leitet zur Anwendung weiter, die den ursprünglichen Pfad einschließlich Einkehrauswahl wiederherstellt. Tourlinks funktionieren, solange die referenzierten Ziele in der veröffentlichten Datenbank vorhanden sind. Favoriten und Bewertungen liegen nur im jeweiligen Browser und werden nicht zwischen Geräten synchronisiert. Karten und Stationsfotos benötigen eine Internetverbindung.
 
 ## Datenpflege
 
