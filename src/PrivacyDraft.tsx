@@ -27,7 +27,7 @@ export function PrivacyDraft() {
 
     <h2>6. Externe Links und Teilen</h2>
     <p>Links zu Google Maps und anderen Websites führen erst nach einem Klick zu diesen Angeboten. Ein Routenlink enthält die Koordinaten der Stationen, die beim Öffnen an Google Maps übergeben werden. Für die Verarbeitung auf den geöffneten Websites gelten deren jeweilige Datenschutzinformationen.</p>
-    <p>Wenn du eine Tour teilst, übergibt die App die Tourinformationen an die Teilen-Funktion deines Geräts oder kopiert sie in die Zwischenablage. Falls beides nicht möglich ist, kannst du den angezeigten Text manuell kopieren. Was anschließend mit diesen Informationen geschieht, hängt von der von dir gewählten Anwendung ab.</p>
+    <p>Wenn du eine Tour teilst, enthält der geteilte Text den Ablauf, einen Google-Maps-Link und einen direkten Link zu dieser Tour auf GitHub Pages. Dieser Link enthält die Tourkennung und deine ausgewählte Einkehr-Option. Die App übergibt den Text an die Teilen-Funktion deines Geräts oder kopiert ihn in die Zwischenablage. Falls beides nicht möglich ist, kannst du den angezeigten Text manuell kopieren. Was anschließend mit diesen Informationen geschieht, hängt von der von dir gewählten Anwendung ab.</p>
 
     <h2>7. Deine Rechte</h2>
     <p>Unter den gesetzlichen Voraussetzungen kannst du Auskunft, Berichtigung, Löschung oder Einschränkung der Verarbeitung verlangen. Außerdem können dir Rechte auf Datenübertragbarkeit und Widerspruch zustehen. Eine erteilte Einwilligung kannst du jederzeit mit Wirkung für die Zukunft widerrufen.</p>

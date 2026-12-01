@@ -129,6 +129,14 @@ export function googleMapsUrl(stops: (readonly [number, number] | undefined)[]):
   return `https://www.google.com/maps/dir/${stops.map((stop) => `${stop[0]},${stop[1]}`).join('/')}`
 }
 
-export function tourShareText(title: string, description: string, duration: string, timeline: string[], mapsUrl: string): string {
-  return [title, description, `Gesamtdauer: ${duration} (geschätzt)`, 'Ablauf:', ...timeline, `Google Maps: ${mapsUrl}`].join('\n')
+export function tourPageUrl(tourId: string, meal: Filters['meal']): string {
+  return `https://danielafsh.github.io/ausfluege-wassertruedingen/tour/${encodeURIComponent(tourId)}?meal=${meal}`
+}
+
+export function tourShareText(title: string, description: string, duration: string, timeline: string[], mapsUrl: string, pageUrl: string): string {
+  return [title, description, `Gesamtdauer: ${duration} (geschätzt)`, 'Ablauf:', ...timeline, `Google Maps: ${mapsUrl}`, `Tour direkt öffnen: ${pageUrl}`].join('\n')
+}
+
+export function tourEmailUrl(title: string, text: string): string {
+  return `mailto:?subject=${encodeURIComponent(`Ausflugstour: ${title}`)}&body=${encodeURIComponent(text)}`
 }

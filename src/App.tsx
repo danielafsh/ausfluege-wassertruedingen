@@ -9,7 +9,7 @@ import { destinations } from './data/destinations'
 import { filterPoi, loadPoi, type PoiData, type PoiFilters } from './data/poi'
 import { GENERATED_PREFIX, HOME, buildTour, generateRuntimeTours, stopIdsOf, type GeneratedTour } from './data/generator'
 import { preparedTours } from './data/tours'
-import { ANY_BUDGET_MINUTES, ANY_DURATION, DAY_TRIP_MAX_MINUTES, DAY_TRIP_MINUTES, currentSeason, defaultFilters, effectiveLegMinutes, googleMapsUrl, isValidCoordinates, totalMinutes, tourShareText, walkDistance, withMeal, type Filters } from './tourLogic'
+import { ANY_BUDGET_MINUTES, ANY_DURATION, DAY_TRIP_MAX_MINUTES, DAY_TRIP_MINUTES, currentSeason, defaultFilters, effectiveLegMinutes, googleMapsUrl, isValidCoordinates, totalMinutes, tourEmailUrl, tourPageUrl, tourShareText, walkDistance, withMeal, type Filters } from './tourLogic'
 import { defaultPersonalState, favoritesKey, importPersonalData, loadAllPersonalData, loadFavorites, loadMemories, memoriesKey, PersonalDataRollbackError, saveFavorites, saveMemories, type Memories, type PersonalState } from './storage'
 import { StationPhotos } from './StationPhotos'
 import { DescriptionSource } from './DescriptionSource'
@@ -39,26 +39,23 @@ function formatDuration(minutes: number) {
 function TourCard({ tour, known, state, favoritesLoaded, toggleFavorite, meal = 'none' }: { tour: Tour; known: Destination[]; state: PersonalState; favoritesLoaded: boolean; toggleFavorite: (id: string) => void; meal?: Filters['meal'] }) {
   const favorite = state.favorites.includes(tour.id)
   const distance = walkDistance(tour, known)
+  const stations = tour.destinationIds.map((id) => known.find((point) => point.id === id)?.name).filter((name) => name !== undefined)
   return (
     <article className="tour-card">
-      <div className="tour-card-art">
-        <div className="tour-card-mark">RUNDTOUR</div>
-        <div className="landscape">◒</div>
-      </div>
       <div className="tour-card-body">
         <div className="tag-row">
-          <span className="quality-tag">{tour.quality === 'geschaetzt' ? 'Zeiten geschätzt' : 'Daten prüfen'}</span>
+          <span className="quality-tag">Rundtour · Zeiten geschätzt</span>
           <span>{tour.destinationIds.length} Stationen</span>
         </div>
         <h3>{tour.title}</h3>
-        <p>{tour.description}</p>
+        <p className="station-preview">{stations.length ? stations.join(' · ') : 'Stationsangaben nicht verfügbar'}</p>
         <div className="card-meta">
-          <span>◷ {formatDuration(totalMinutes(tour))}</span>
-          <span>{distance === null ? 'Gehstrecke unvollständig' : `≈ ${distance} km Gehstrecke`}</span>
+          <span>{formatDuration(totalMinutes(tour))} geschätzt</span>
+          <span>{distance === null ? 'Gehstrecke unvollständig' : `${distance.toLocaleString('de-DE')} km Gehstrecke geschätzt`}</span>
         </div>
         <div className="card-actions">
           <Link className="button primary" to={`/tour/${tour.id}?meal=${meal}`} target="_blank" rel="noopener noreferrer">Tour ansehen</Link>
-          <button className={`icon-button ${favorite ? 'active' : ''}`} aria-label={!favoritesLoaded ? 'Favoriten laden' : favorite ? 'Favorit entfernen' : 'Als Favorit speichern'} onClick={() => toggleFavorite(tour.id)}>{favorite ? '♥' : '♡'}</button>
+          <button className={`icon-button ${favorite ? 'active' : ''}`} aria-label={!favoritesLoaded ? `${tour.title}: Favorit speichern oder entfernen, Status noch nicht geladen` : favorite ? `${tour.title}: Favorit entfernen` : `${tour.title}: Als Favorit speichern`} aria-pressed={favoritesLoaded ? favorite : undefined} onClick={() => toggleFavorite(tour.id)}>{favorite ? '♥' : '♡'}</button>
         </div>
       </div>
     </article>
@@ -115,11 +112,10 @@ function Home({ state, favoritesLoaded, toggleFavorite }: { state: PersonalState
     <main>
       <section className="hero">
         <div className="hero-copy">
-          <p className="eyebrow">KLEINE AUSZEITEN. GROSSE ENTDECKUNGEN</p>
-          <h1>Ausflüge<br />Wassertrüdingen</h1>
-          <p>Entdecke die schönsten Rundtouren in deiner Umgebung</p>
+          <p className="eyebrow">DEINE AUSZEIT IN DER REGION</p>
+          <h1>Ausflüge ab Wassertrüdingen</h1>
+          <p>Stelle deine Rundtour nach Interessen und verfügbarer Zeit zusammen.</p>
         </div>
-        <div className="hero-illustration" aria-hidden="true"><span>♧</span><i>≈</i></div>
       </section>
 
       <section className="finder" aria-label="Tourensuche">
@@ -172,7 +168,6 @@ function Home({ state, favoritesLoaded, toggleFavorite }: { state: PersonalState
 
       <section className="section">
         <div className="section-heading"><div><p className="eyebrow">AUTOMATISCH ZUSAMMENGESTELLT</p><h2>Rundtouren für dich</h2></div></div>
-        {!favoritesLoaded && <p className="finder-note">Wähle zuerst ein Herz, um Favoriten zu laden. Danach kannst du mit einem weiteren Klick eine Tour speichern oder entfernen.</p>}
         {poi.failed ? <div className="empty">Die Ortsdatenbank konnte nicht geladen werden.</div>
           : suggestions === null ? <div className="empty">Touren werden zusammengestellt …</div>
           : suggestions.length ? <div className="tour-grid">{suggestions.map(({ tour, destinations: known }) => <TourCard key={tour.id} tour={tour} known={known} state={state} favoritesLoaded={favoritesLoaded} toggleFavorite={toggleFavorite} meal={appliedMeal} />)}</div>
@@ -299,16 +294,23 @@ function PoiBrowser() {
   )
 }
 
-function Favorites({ state, favoritesLoaded, loadFavorites, toggleFavorite }: { state: PersonalState; favoritesLoaded: boolean; loadFavorites: () => void; toggleFavorite: (id: string) => void }) {
+function Favorites({ state, favoritesLoaded, loadFavorites, toggleFavorite, exportData, importData }: { state: PersonalState; favoritesLoaded: boolean; loadFavorites: () => void; toggleFavorite: (id: string) => void; exportData: () => void; importData: (file?: File) => void }) {
   useEffect(() => { loadFavorites() }, [loadFavorites])
   const poi = usePoiData()
   const prepared = preparedTours.filter((tour) => state.favorites.includes(tour.id))
-  const generated = state.favorites.filter((id) => id.startsWith(GENERATED_PREFIX)).flatMap((id) => {
-    const stops = stopIdsOf(id).map((stopId) => poi.data?.items.find((item) => item.id === stopId)).filter((item) => item !== undefined)
-    return stops.length > 0 ? [buildTour(stops)] : []
+  const generatedIds = state.favorites.filter((id) => id.startsWith(GENERATED_PREFIX))
+  const generated = generatedIds.flatMap((id) => {
+    const ids = stopIdsOf(id)
+    const stops = ids.map((stopId) => poi.data?.items.find((item) => item.id === stopId)).filter((item) => item !== undefined)
+    return ids.length > 0 && stops.length === ids.length ? [buildTour(stops)] : []
   })
   const entries = [...prepared.map((tour) => ({ tour, known: destinations })), ...generated.map((item) => ({ tour: item.tour, known: item.destinations }))]
-  return <main className="favorites-page"><section className="section"><p className="eyebrow">GESPEICHERT AUF DIESEM GERÄT</p><h1>Meine Favoriten</h1>{!favoritesLoaded ? <div className="empty">Favoriten konnten noch nicht geladen werden.</div> : entries.length ? <div className="tour-grid">{entries.map(({ tour, known }) => <TourCard key={tour.id} tour={tour} known={known} state={state} favoritesLoaded={favoritesLoaded} toggleFavorite={toggleFavorite} />)}</div> : <div className="empty">Noch keine Favoriten gespeichert.</div>}</section></main>
+  const loadingGenerated = favoritesLoaded && generatedIds.length > 0 && !poi.data && !poi.failed
+  const missingGenerated = favoritesLoaded && generatedIds.length > 0 && (poi.failed || (poi.data && generated.length < generatedIds.length))
+  return <main className="favorites-page"><section className="section"><p className="eyebrow">GESPEICHERT AUF DIESEM GERÄT</p><h1>Meine Favoriten</h1>{!favoritesLoaded ? <div className="empty">Favoriten konnten noch nicht geladen werden.</div> : loadingGenerated ? <div className="empty">Favoriten werden geladen …</div> : entries.length ? <div className="tour-grid">{entries.map(({ tour, known }) => <TourCard key={tour.id} tour={tour} known={known} state={state} favoritesLoaded={favoritesLoaded} toggleFavorite={toggleFavorite} />)}</div> : !missingGenerated && <div className="empty">Noch keine Favoriten gespeichert.</div>}
+    {missingGenerated && <p role="status">Einige gespeicherte Touren konnten nicht angezeigt werden, weil Stationsdaten fehlen oder nicht geladen werden konnten.</p>}
+    <section className="backup-card"><h2>Datensicherung</h2><p>Favoriten, Besuchsmarkierungen und Bewertungen werden nur in diesem Browser auf diesem Gerät gespeichert. Mit einer Sicherungsdatei kannst du sie auf ein anderes Gerät übertragen.</p><div className="backup-actions"><button className="button secondary" type="button" onClick={exportData}>Meine Daten sichern</button><label>Sicherung einspielen<input type="file" accept="application/json,.json" onChange={(event) => { importData(event.target.files?.[0]); event.target.value = '' }} /></label></div></section>
+  </section></main>
 }
 
 function InteractiveMap({ points, center }: { points: Destination[]; center: [number, number] }) {
@@ -344,6 +346,20 @@ function ImprintDraft() {
     <h2>Angaben nach § 18 Abs. 1 MStV</h2>
     <p>Daniela Fischer<br />Flößaustr. 122<br />90763 Fürth<br />E-Mail: <a href="mailto:df.fuerth@gmail.com">df.fuerth@gmail.com</a></p>
   </main>
+}
+
+function StationDetails({ point, split }: { point: Destination; split: number }) {
+  const [open, setOpen] = useState(false)
+  return <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>Mehr zum Ort</summary>
+    {open && <>
+      {split > 0 && <p>{point.description.slice(split).trimStart()}</p>}
+      {isValidCoordinates(point.coordinates) && <StationPhotos point={point} />}
+      {point.sights.length > 0 && <><strong>Vor Ort:</strong><ul>{point.sights.map((sight) => <li key={sight}>{sight}</li>)}</ul></>}
+      <p className="station-note"><strong>Hinweis:</strong> {point.openingNote}</p>
+      {point.sources.length > 0 && <p className="station-note">Quellen: {point.sources.map((source, sourceIndex) => <span key={source}>{sourceIndex > 0 && ' · '}<a href={source} target="_blank" rel="noreferrer">Informationen zur Station ↗</a></span>)}</p>}
+    </>}
+  </details>
 }
 
 function Detail({ state, favoritesLoaded, memoriesLoaded, loadMemories, toggleFavorite, updateMemories }: { state: PersonalState; favoritesLoaded: boolean; memoriesLoaded: boolean; loadMemories: () => void; toggleFavorite: (id: string) => void; updateMemories: (memories: Memories) => void }) {
@@ -396,14 +412,15 @@ function Detail({ state, favoritesLoaded, memoriesLoaded, loadMemories, toggleFa
   const home: [number, number] = [HOME.lat, HOME.lon]
   const googleStops = [home, ...tour.destinationIds.filter((id) => id !== 'wassertruedingen').map((id) => knownDestinations.find((point) => point.id === id)?.coordinates), home]
   const googleUrl = googleMapsUrl(googleStops)
+  const pageUrl = tourPageUrl(tour.id, meal ?? 'none')
   const shareText = googleUrl ? tourShareText(tour.title, tour.description, formatDuration(totalMinutes(tour)),
-    timeline.map(({ entry, time, shownMinutes }) => `${time} – ${entry.title}${shownMinutes ? ` (${shownMinutes} Min.)` : ''}`), googleUrl) : ''
+    timeline.map(({ entry, time, shownMinutes }) => `${time} – ${entry.title}${shownMinutes ? ` (${shownMinutes} Min.)` : ''}`), googleUrl, pageUrl) : ''
   const shareTour = async () => {
     setShareStatus('')
     setShowShareText(false)
     try {
       if (navigator.share) {
-        await navigator.share({ title: tour.title, text: shareText })
+        await navigator.share({ title: `Ausflugstour: ${tour.title}`, text: shareText })
         setShareStatus('Teilen-Funktion geöffnet.')
       } else if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareText)
@@ -427,43 +444,40 @@ function Detail({ state, favoritesLoaded, memoriesLoaded, loadMemories, toggleFa
       <Link className="back-link" to="/">← Alle Touren</Link>
       <header className="detail-header">
         <div><p className="eyebrow">RUNDTOUR AB WASSERTRÜDINGEN</p><h1>{tour.title}</h1><p>{tour.description}</p></div>
-        <div className="detail-actions"><button className={state.favorites.includes(tour.id) ? 'icon-button active' : 'icon-button'} aria-label={!favoritesLoaded ? 'Favoriten laden' : state.favorites.includes(tour.id) ? 'Favorit entfernen' : 'Als Favorit speichern'} onClick={() => toggleFavorite(tour.id)}>{state.favorites.includes(tour.id) ? '♥' : '♡'}</button><button className="button secondary" disabled={!googleUrl} onClick={shareTour}>Tour teilen</button></div>
+        <div className="detail-actions"><button className={state.favorites.includes(tour.id) ? 'icon-button active' : 'icon-button'} aria-label={!favoritesLoaded ? `${tour.title}: Favorit speichern oder entfernen, Status noch nicht geladen` : state.favorites.includes(tour.id) ? `${tour.title}: Favorit entfernen` : `${tour.title}: Als Favorit speichern`} aria-pressed={favoritesLoaded ? state.favorites.includes(tour.id) : undefined} onClick={() => toggleFavorite(tour.id)}>{state.favorites.includes(tour.id) ? '♥' : '♡'}</button><button className="button secondary" disabled={!googleUrl} onClick={shareTour}>Tour teilen</button>{googleUrl && <a className="button secondary" href={tourEmailUrl(tour.title, shareText)}>Per E-Mail teilen</a>}</div>
       </header>
-      {!favoritesLoaded && <p className="station-note">Wähle zuerst das Herz, um Favoriten zu laden. Danach kannst du die Tour mit einem weiteren Klick speichern.</p>}
       {shareStatus && <p role="status">{shareStatus}</p>}
       {showShareText && <label className="share-fallback">Tourinformationen zum Kopieren<textarea readOnly value={shareText} rows={8} onFocus={(event) => event.currentTarget.select()} /></label>}
-      <div className="detail-stats"><span><small>GESAMTDAUER</small><strong>{formatDuration(totalMinutes(tour))}</strong></span><span><small>GEHSTRECKE</small><strong>{distance === null ? 'Unvollständig' : `${distance} km geschätzt`}</strong></span><span><small>STATIONEN</small><strong>{tour.destinationIds.length}</strong></span><span><small>DATENQUALITÄT</small><strong>Geschätzt</strong></span></div>
-      <section className="station-overview">
-        <p className="eyebrow">SEHENSWÜRDIGKEITEN UNTERWEGS</p>
-        <h2>Was dich an den Stationen erwartet</h2>
-        <div className="station-grid">
-          {points.filter((point) => point.id !== 'wassertruedingen').map((point, index) => (
-            <article key={point.id}>
-              <span className="station-number">{index + 1}</span>
-              <div>
-                <h3>{point.name}</h3>
-                <p>{point.description}</p>
-                <DescriptionSource source={point.descriptionSource} wikipediaUrl={point.wikipediaUrl} />
-                {isValidCoordinates(point.coordinates) && <StationPhotos point={point} />}
-                {point.sights.length > 0 && <><strong>Vor Ort:</strong>
-                <ul>{point.sights.map((sight) => <li key={sight}>{sight}</li>)}</ul></>}
-                <p className="station-note"><strong>Hinweis:</strong> {point.openingNote}</p>
-                {point.sources.length > 0 && <p className="station-note">Quellen: {point.sources.map((source, sourceIndex) => <span key={source}>{sourceIndex > 0 && ' · '}<a href={source} target="_blank" rel="noreferrer">Informationen zur Station ↗</a></span>)}</p>}
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+      <div className="detail-stats"><span><small>GESAMTDAUER</small><strong>{formatDuration(totalMinutes(tour))} geschätzt</strong></span><span><small>GEHSTRECKE</small><strong>{distance === null ? 'Unvollständig' : `${distance.toLocaleString('de-DE')} km geschätzt`}</strong></span><span><small>STATIONEN</small><strong>{tour.destinationIds.length}</strong></span></div>
       <div className="detail-grid">
         <section className="timeline-card"><div className="timeline-head"><h2>Dein Ablauf</h2><label>Startzeit <input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} /></label></div>
-          <ol className="timeline">{timeline.map(({ entry, index, time, shownMinutes }) => <li key={`${entry.title}-${index}`}><time>{time}</time><div className={`timeline-dot ${entry.kind}`} /><div><strong>{entry.title}</strong>{entry.note && <p>{entry.note}</p>}<small>{shownMinutes ? `${shownMinutes} Minuten${entry.kind === 'drive' ? entry.plannedDriveTime ? ' (Fahrzeit geschätzt)' : ' (Schätzung inkl. 25 % Zuschlag)' : ''}` : 'Zielort'}</small>{entry.source && <p className="station-note"><a href={entry.source} target="_blank" rel="noreferrer">{entry.kind === 'drive' ? 'Grundlage der Fahrzeitschätzung' : 'Weitere Informationen zum Weg'} ↗</a></p>}</div></li>)}</ol>
+          <ol className="timeline">{timeline.map(({ entry, index, time, shownMinutes }) => <li key={`${entry.title}-${index}`}><time>{time}</time><div className={`timeline-dot ${entry.kind}`} /><div><strong>{entry.title}</strong>{entry.note && <p>{entry.note}</p>}<small>{shownMinutes ? `${shownMinutes} Minuten${entry.kind === 'drive' ? entry.plannedDriveTime ? ' (Fahrzeit geschätzt)' : ' (Schätzung inkl. 25 % Zuschlag)' : entry.kind === 'station' || entry.kind === 'walk' ? ' (geschätzt)' : ''}` : 'Zielort'}</small>{entry.source && <p className="station-note"><a href={entry.source} target="_blank" rel="noreferrer">{entry.kind === 'drive' ? 'Grundlage der Fahrzeitschätzung' : 'Weitere Informationen zum Weg'} ↗</a></p>}</div></li>)}</ol>
         </section>
         <aside className="map-card"><h2>Streckenübersicht</h2><InteractiveMap key={id} points={points} center={center} />{googleUrl ? <a className="button map-button" href={googleUrl} target="_blank" rel="noreferrer">Route in Google Maps öffnen ↗</a> : <p className="map-note">Die Route kann nicht geöffnet werden: Für mindestens eine Station fehlen gültige Koordinaten oder Stationsdaten.</p>}<p className="map-note">Die Karte zeigt nur nummerierte Stationen, keine erfundenen Fahrtrouten. Google Maps berechnet die Fahrstrecke und kann einen nahegelegenen erreichbaren Punkt wählen.</p></aside>
       </div>
+      <section className="station-overview">
+        <p className="eyebrow">SEHENSWÜRDIGKEITEN UNTERWEGS</p>
+        <h2>Was dich an den Stationen erwartet</h2>
+        <p className="station-note">Fotos und weitere Informationen findest du unter „Mehr zum Ort“. Fotos werden erst nach deiner Zustimmung geladen.</p>
+        <div className="station-grid">
+          {points.filter((point) => point.id !== 'wassertruedingen').map((point, index) => {
+            const split = point.description.length > 220 ? point.description.lastIndexOf(' ', 220) : -1
+            return <article key={point.id}>
+              <span className="station-number">{index + 1}</span>
+              <div>
+                <h3>{point.name}</h3>
+                <p>{split > 0 ? `${point.description.slice(0, split)} …` : point.description}</p>
+                <DescriptionSource source={point.descriptionSource} wikipediaUrl={point.wikipediaUrl} />
+                <StationDetails point={point} split={split} />
+              </div>
+            </article>
+          })}
+        </div>
+      </section>
       <section className="personal-card"><h2>Persönliche Erinnerung</h2>
         {!memoriesOpen ? <button className="button secondary" onClick={() => { loadMemories(); setMemoriesOpen(true) }}>Besuchsmarkierungen und Bewertungen öffnen</button>
           : !memoriesLoaded ? <p>Die persönlichen Erinnerungen konnten nicht geladen werden. <button className="button secondary" onClick={loadMemories}>Erneut versuchen</button></p>
-          : <div className="personal-controls"><button className="button secondary" onClick={toggleVisit}>{state.visited.includes(tour.id) ? 'Als unbesucht markieren' : 'Als besucht markieren'}</button><div className="rating" aria-label="Persönliche Bewertung">{[1,2,3,4,5].map((rating) => <button key={rating} onClick={() => setRating(rating)} className={rating <= (state.ratings[tour.id] ?? 0) ? 'active' : ''}>★</button>)}</div>{state.ratings[tour.id] !== undefined && <button className="button secondary" onClick={removeRating}>Bewertung entfernen</button>}</div>}
+          : <div className="personal-controls"><button className="button secondary" onClick={toggleVisit}>{state.visited.includes(tour.id) ? 'Als unbesucht markieren' : 'Als besucht markieren'}</button><div className="rating" role="group" aria-label="Persönliche Bewertung">{[1,2,3,4,5].map((rating) => <button key={rating} aria-label={`${rating} ${rating === 1 ? 'Stern' : 'Sterne'}`} aria-pressed={rating === state.ratings[tour.id]} onClick={() => setRating(rating)} className={rating <= (state.ratings[tour.id] ?? 0) ? 'active' : ''}>★</button>)}</div>{state.ratings[tour.id] !== undefined && <button className="button secondary" onClick={removeRating}>Bewertung entfernen</button>}</div>}
       </section>
     </main>
   )
@@ -509,11 +523,21 @@ function App() {
     return () => window.removeEventListener('storage', sync)
   }, [favoritesLoaded, memoriesLoaded, activateFavorites, activateMemories])
   const toggleFavorite = (id: string) => {
-    if (!favoritesLoaded) { activateFavorites(); return }
-    const favorites = state.favorites.includes(id) ? state.favorites.filter((item) => item !== id) : [...state.favorites, id]
+    let currentFavorites = state.favorites
+    if (!favoritesLoaded) {
+      try {
+        currentFavorites = loadFavorites()
+      } catch {
+        setStorageStatus('')
+        setStorageError('Favoriten konnten nicht gelesen werden. Vorhandene Daten werden nicht überschrieben.')
+        return
+      }
+    }
+    const favorites = currentFavorites.includes(id) ? currentFavorites.filter((item) => item !== id) : [...currentFavorites, id]
     try {
       saveFavorites(favorites)
       setState((current) => ({ ...current, favorites }))
+      setFavoritesLoaded(true)
       setStorageError('')
     } catch {
       setStorageStatus('')
@@ -568,18 +592,18 @@ function App() {
   return (
     <>
       <Header />
-      {storageError && <p role="alert" className="empty">{storageError}</p>}
+      {storageError && <p role="alert" className="storage-error">{storageError}</p>}
       {storageStatus && <p role="status" className="empty">{storageStatus}</p>}
       <Routes>
         <Route path="/" element={<Home state={state} favoritesLoaded={favoritesLoaded} toggleFavorite={toggleFavorite} />} />
         <Route path="/sehenswuerdigkeiten" element={<Attractions />} />
-        <Route path="/favorites" element={<Favorites state={state} favoritesLoaded={favoritesLoaded} loadFavorites={activateFavorites} toggleFavorite={toggleFavorite} />} />
+        <Route path="/favorites" element={<Favorites state={state} favoritesLoaded={favoritesLoaded} loadFavorites={activateFavorites} toggleFavorite={toggleFavorite} exportData={exportData} importData={importData} />} />
         <Route path="/daten-und-quellen" element={<DataInformation />} />
         <Route path="/datenschutz" element={<PrivacyDraft />} />
         <Route path="/impressum" element={<ImprintDraft />} />
         <Route path="/tour/:id" element={<Detail state={state} favoritesLoaded={favoritesLoaded} memoriesLoaded={memoriesLoaded} loadMemories={activateMemories} toggleFavorite={toggleFavorite} updateMemories={updateMemories} />} />
       </Routes>
-      <footer><div className="brand footer-brand"><span className="brand-mark">A</span><span><strong>Ausflüge</strong><small>WASSERTRÜDINGEN</small></span></div><p>Lokale persönliche Daten. Keine Registrierung.<br /><Link to="/impressum">Impressum</Link> · <Link to="/datenschutz">Datenschutz</Link> · <Link to="/daten-und-quellen">Daten &amp; Quellen</Link> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap-Mitwirkende</a></p><div className="footer-actions"><button onClick={exportData}>JSON exportieren</button><label>JSON importieren<input type="file" accept="application/json" onChange={(event) => importData(event.target.files?.[0])} /></label></div></footer>
+      <footer><div className="brand footer-brand"><span className="brand-mark">A</span><span><strong>Ausflüge</strong><small>WASSERTRÜDINGEN</small></span></div><p>Lokale persönliche Daten. Keine Registrierung.<br /><Link to="/impressum">Impressum</Link> · <Link to="/datenschutz">Datenschutz</Link> · <Link to="/daten-und-quellen">Daten &amp; Quellen</Link> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap-Mitwirkende</a></p></footer>
     </>
   )
 }

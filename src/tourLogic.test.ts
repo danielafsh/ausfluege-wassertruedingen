@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { preparedTours } from './data/tours'
-import { ANY_DURATION, DAY_TRIP_MAX_MINUTES, defaultFilters, effectiveLegMinutes, generateTours, googleMapsUrl, totalMinutes, tourShareText, walkDistance, walkMinutes, withMeal } from './tourLogic'
+import { ANY_DURATION, DAY_TRIP_MAX_MINUTES, defaultFilters, effectiveLegMinutes, generateTours, googleMapsUrl, totalMinutes, tourEmailUrl, tourPageUrl, tourShareText, walkDistance, walkMinutes, withMeal } from './tourLogic'
 import { destinations } from './data/destinations'
 import { favoritesKey, importPersonalData, loadAllPersonalData, loadFavorites, loadMemories, memoriesKey, PersonalDataRollbackError, saveFavorites, saveMemories } from './storage'
 
@@ -171,8 +171,18 @@ describe('tour logic', () => {
 
   it('shares the selected tour and its map link without a localhost URL', () => {
     const map = 'https://www.google.com/maps/dir/49,10/48,11/49,10'
-    expect(tourShareText('Rundtour', 'Beschreibung', '2 Std.', ['10:00 – Start', '11:00 – Ziel'], map))
-      .toBe(`Rundtour\nBeschreibung\nGesamtdauer: 2 Std. (geschätzt)\nAblauf:\n10:00 – Start\n11:00 – Ziel\nGoogle Maps: ${map}`)
+    const url = tourPageUrl('gen_abc_123', 'restaurant')
+    const text = tourShareText('Rundtour', 'Beschreibung', '2 Std.', ['10:00 – Start', '11:00 – Ziel'], map, url)
+    expect(text).toBe(`Rundtour\nBeschreibung\nGesamtdauer: 2 Std. (geschätzt)\nAblauf:\n10:00 – Start\n11:00 – Ziel\nGoogle Maps: ${map}\nTour direkt öffnen: ${url}`)
+    expect(text).not.toContain('localhost')
+    expect(tourPageUrl('prepared tour', 'none')).toBe('https://danielafsh.github.io/ausfluege-wassertruedingen/tour/prepared%20tour?meal=none')
+  })
+
+  it('encodes the tour-specific email subject and the complete route text', () => {
+    const text = 'Tour & Ziele\nGoogle Maps: https://maps.example/?a=1&b=2'
+    const url = new URL(tourEmailUrl('Storchenturm & Schloss Bechhofen', text))
+    expect(url.searchParams.get('subject')).toBe('Ausflugstour: Storchenturm & Schloss Bechhofen')
+    expect(url.searchParams.get('body')).toBe(text)
   })
 })
 

@@ -138,7 +138,15 @@ export function buildTour(stops: Poi[], meal: Filters['meal'] = 'none'): Generat
   legs.push({ kind: 'arrival', title: 'Ankunft in Wassertrüdingen', minutes: 0 })
 
   const names = ordered.map((poi) => poi.name)
-  const title = names.length > 2 ? `${names[0]} und ${names.length - 1} weitere Ziele` : names.join(' & ')
+  const titleRank: Record<string, number> = {
+    'Wanderungen': 3, 'Natur & Aussicht': 3, 'Museen': 3,
+    'Burgen & Schlösser': 2, 'Freizeit & Familie': 2, 'Städte & Geschichte': 2,
+    'Kirchen & Klöster': 1, 'Shopping & Genuss': 1,
+  }
+  const titleStops = [...ordered].sort((a, b) => (titleRank[b.category] ?? 0) - (titleRank[a.category] ?? 0) || a.name.length - b.name.length)
+  const firstTitleStop = titleStops[0]
+  const secondTitleStop = titleStops.find((poi) => poi.category !== firstTitleStop.category) ?? titleStops[1]
+  const title = secondTitleStop ? `${firstTitleStop.name} & ${secondTitleStop.name}` : firstTitleStop.name
   const tour: Tour = {
     id: `${GENERATED_PREFIX}${ordered.map((poi) => poi.id).join('_')}`,
     title,
@@ -173,6 +181,11 @@ function baseScore(poi: Poi, filters: Filters, season: Season, random: () => num
   if (wanted.includes(poi.category)) score += 5
   if (season === 'winter' && outdoorCategories.includes(poi.category)) score -= 3
   return score
+}
+
+function isPeak(poi: Poi): boolean {
+  return poi.category === 'Natur & Aussicht'
+    && (/(berg|buck|hügel|höhe)$/i.test(poi.name) || /\b(berg|bergrücken|erhebung|anhöhe|hügel|höhenzug|gipfel)\b/i.test(poi.description))
 }
 
 export function generateRuntimeTours(
@@ -211,23 +224,33 @@ export function generateRuntimeTours(
 
   const results: GeneratedTour[] = []
   const usedAnchors: Poi[] = []
+  const usedStops = new Set<string>()
+  const usedTitles = new Set<string>()
   for (const { poi: anchor } of anchors) {
     if (results.length >= filters.count) break
+    if (usedStops.has(anchor.id)) continue
     if (usedAnchors.some((used) => airKm(used.lat, used.lon, anchor.lat, anchor.lon) < 12)) continue
     if (fits([anchor]) > budget) continue
 
     const stops = [anchor]
-    const neighbors = scored
-      .filter(({ poi }) => poi.id !== anchor.id && airKm(anchor.lat, anchor.lon, poi.lat, poi.lon) <= radius)
-      .sort((a, b) => (b.score - airKm(anchor.lat, anchor.lon, b.poi.lat, b.poi.lon) / 3) - (a.score - airKm(anchor.lat, anchor.lon, a.poi.lat, a.poi.lon) / 3))
-    for (const { poi } of neighbors) {
-      if (stops.length >= MAX_STOPS) break
+    const neighbors = scored.filter(({ poi }) => poi.id !== anchor.id && !usedStops.has(poi.id) && airKm(anchor.lat, anchor.lon, poi.lat, poi.lon) <= radius)
+    while (neighbors.length && stops.length < MAX_STOPS) {
+      neighbors.sort((a, b) => {
+        const score = ({ poi, score: base }: typeof a) => base
+          - airKm(anchor.lat, anchor.lon, poi.lat, poi.lon) / 3
+          - stops.filter((stop) => stop.category === poi.category).length * 3
+        return score(b) - score(a)
+      })
+      const { poi } = neighbors.shift()!
       if (poi.description === '' && poi.category !== 'Shopping & Genuss') continue
       if (poi.category === 'Wanderungen' && stops.some((stop) => stop.category === 'Wanderungen')) continue
+      if (poi.category === 'Shopping & Genuss' && !wanted.has(poi.category)) continue
       if (poi.category === 'Shopping & Genuss' && stops.filter((stop) => stop.category === 'Shopping & Genuss').length >= 2) continue
       if (isChurch(poi) && stops.filter(isChurch).length >= MAX_CHURCHES) continue
+      if (isPeak(poi) && stops.some(isPeak)) continue
       if (poi.category === 'Wanderungen' && !wanted.has('Wanderungen') && bounds === null) continue
-      if (stops.some((stop) => stop.name === poi.name)) continue
+      if (stops.some((stop) => stop.name.toLocaleLowerCase('de') === poi.name.toLocaleLowerCase('de')
+        || airKm(stop.lat, stop.lon, poi.lat, poi.lon) > radius * 1.5)) continue
       const candidate = [...stops, poi]
       if (bounds !== null && walkTotal(candidate) > bounds[1]) continue
       if (fits(candidate) <= budget) stops.push(poi)
@@ -236,12 +259,15 @@ export function generateRuntimeTours(
     const walk = walkTotal(stops)
     if (bounds !== null && (walk < bounds[0] || walk > bounds[1])) continue
     const built = buildTour(stops, filters.meal)
+    if (usedTitles.has(built.tour.title)) continue
     const minutes = totalMinutes(built.tour)
     if (minutes > budget || minutes < minimum) continue
     // Mindestens ein Drittel des Budgets soll aus Besichtigung statt Fahrt bestehen.
     if (activityMinutes(built) < budget / 3) continue
     results.push(built)
     usedAnchors.push(anchor)
+    usedTitles.add(built.tour.title)
+    stops.forEach((stop) => usedStops.add(stop.id))
   }
   return results
 }
