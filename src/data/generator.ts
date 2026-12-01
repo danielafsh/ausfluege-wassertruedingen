@@ -91,6 +91,8 @@ export function poiToDestination(poi: Poi): Destination {
     place: poi.place || poi.name,
     region: `${poi.distanceKm} km Luftlinie`,
     description: poi.description || 'Keine Beschreibung hinterlegt. Über die Links lässt sich das Ziel genauer prüfen.',
+    descriptionSource: poi.descriptionSource,
+    wikipediaUrl: poi.wikipediaUrl,
     coordinates: [poi.lat, poi.lon],
     interests: [],
     seasons: ['fruehling', 'sommer', 'herbst', 'winter'],

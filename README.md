@@ -42,7 +42,9 @@ Der Sehenswürdigkeiten-Katalog ist getrennt von der Tourensuche: Ein Katalogein
 
 Touren öffnen sich in einem neuen Tab, sodass die Suche im bisherigen Tab erhalten bleibt. „Tour teilen“ gibt den aktuellen Ablauf und den Google-Maps-Link über die Teilen-Funktion des Geräts weiter oder kopiert sie; ein lokaler Tourlink wird nicht mitgeschickt. Ohne Teilen- oder Kopierfunktion lässt sich der Text manuell kopieren.
 
-Stationsfotos werden zur Laufzeit über Wikipedia, Wikidata und Wikimedia Commons geladen. Die Zuordnung nutzt einen Wikipedia-Artikel mit nahegelegenen Koordinaten und die im Wikidata-Eintrag verlinkten Bilder oder Commons-Kategorie; angezeigt werden höchstens drei JPEG-Bilder mit unterstützter freier Lizenz und Urheberangabe. Nicht für jede Station sind Bilder verfügbar. Beim Laden erfahren die Wikimedia-Dienste die angefragten Artikel und die IP-Adresse des Nutzers.
+Stationsfotos werden erst nach einem Klick über Wikipedia, Wikidata und Wikimedia Commons geladen. Die Zuordnung nutzt einen Wikipedia-Artikel mit nahegelegenen Koordinaten und die im Wikidata-Eintrag verlinkten Bilder oder Commons-Kategorie; angezeigt werden höchstens drei JPEG-Bilder mit unterstützter freier Lizenz und Urheberangabe. Nicht für jede Station sind Bilder verfügbar. Beim Laden erfahren die Wikimedia-Dienste die angefragten Artikel und die IP-Adresse des Nutzers. Auch die Karte lädt OpenStreetMap-Kacheln erst nach einem Klick. Ausblenden beendet die Anzeige; bereits übertragene Daten können nicht zurückgeholt werden.
+
+Die Seite „Daten und Quellen“ beschreibt die technischen Datenflüsse. Vor dem Laden von Karten und Fotos werden Empfänger und Daten genannt und die Datenschutzerklärung verlinkt. Beim Ausblenden werden laufende Wikimedia-API-Anfragen abgebrochen. Die Anwendung liest beim Start keine persönlichen Einträge: Favoriten sowie Besuchsmarkierungen und Bewertungen werden beim jeweiligen Öffnen geladen. Persönliche Einträge können als JSON exportiert und importiert werden.
 
 Google-Maps-Links öffnen lediglich eine externe Suche. Es werden keine Google-Bewertungen oder -Inhalte automatisiert ausgelesen, gespeichert oder übernommen; für eine mögliche Integration müssten Nutzungsbedingungen, Quellenangaben und Kosten gesondert geprüft werden.
 
@@ -73,6 +75,8 @@ Fahrzeiten sind Näherungswerte aus der Luftlinie (Straßenfaktor 1,25 bei bis z
 ## Ortsdatenbank (100 km Umkreis)
 
 Die Seite „Sehenswürdigkeiten“ enthält unter den handrecherchierten Zielen eine automatisch erzeugte Ortsdatenbank (Burgen, Museen, Kirchen, Natur, Wanderungen, Shopping & Genuss). Sie stammt aus OpenStreetMap (ODbL) und deutschen Wikipedia-Kurztexten (CC BY-SA). Entfernungen sind Luftlinie ab Wassertrüdingen, Fahrzeiten sind nicht geprüft.
+
+Das Feld `descriptionSource` unterscheidet OpenStreetMap-Beschreibungen, Wikipedia-Auszüge und fehlende Texte. Bei Wikipedia-Auszügen werden am Text Artikel, Autorengeschichte und Lizenz verlinkt; das Importskript übernimmt die Zuordnung bei jedem Datenupdate.
 
 Aktualisieren (selten nötig):
 

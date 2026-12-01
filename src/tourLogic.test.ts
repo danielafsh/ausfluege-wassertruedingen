@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { preparedTours } from './data/tours'
 import { ANY_DURATION, DAY_TRIP_MAX_MINUTES, defaultFilters, effectiveLegMinutes, generateTours, googleMapsUrl, totalMinutes, tourShareText, walkDistance, walkMinutes, withMeal } from './tourLogic'
 import { destinations } from './data/destinations'
-import { loadPersonalState, savePersonalState } from './storage'
+import { favoritesKey, importPersonalData, loadAllPersonalData, loadFavorites, loadMemories, memoriesKey, PersonalDataRollbackError, saveFavorites, saveMemories } from './storage'
 
 describe('tour logic', () => {
   it('offers Oettingen within a two-hour budget', () => {
@@ -177,14 +177,66 @@ describe('tour logic', () => {
 })
 
 describe('personal storage', () => {
-  it('stores favorites locally', () => {
-    const values = new Map<string, string>()
-    vi.stubGlobal('localStorage', {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value),
+  afterEach(() => vi.unstubAllGlobals())
+
+  function mockStorage(initial: Record<string, string> = {}) {
+    const values = new Map(Object.entries(initial))
+    const getItem = vi.fn((key: string) => values.get(key) ?? null)
+    const setItem = vi.fn((key: string, value: string) => { values.set(key, value) })
+    const removeItem = vi.fn((key: string) => { values.delete(key) })
+    vi.stubGlobal('localStorage', { getItem, setItem, removeItem })
+    return { values, getItem, setItem, removeItem }
+  }
+
+  it('reads and saves favorites and memories independently', () => {
+    const { getItem, values } = mockStorage()
+    saveFavorites(['tour'])
+    saveMemories({ visited: ['visit'], ratings: { visit: 4 }, avoidVisited: false })
+    expect(loadFavorites()).toEqual(['tour'])
+    expect(getItem.mock.calls.map(([key]) => key)).toEqual([favoritesKey])
+    expect(loadMemories()).toEqual({ visited: ['visit'], ratings: { visit: 4 }, avoidVisited: false })
+    expect(JSON.parse(values.get(memoriesKey)!)).not.toHaveProperty('favorites')
+    saveFavorites([])
+    expect(values.has(favoritesKey)).toBe(false)
+  })
+
+  it('restores existing favorites if an import cannot write memories', () => {
+    const { values, setItem } = mockStorage({
+      [favoritesKey]: JSON.stringify(['existing']),
+      [memoriesKey]: JSON.stringify({ visited: ['old'], ratings: {}, avoidVisited: false }),
     })
-    const state = { favorites:['oettingen-wemding'], visited:[], ratings:{}, avoidVisited:false }
-    savePersonalState(state)
-    expect(loadPersonalState().favorites).toContain('oettingen-wemding')
+    setItem.mockImplementation((key, value) => {
+      if (key === memoriesKey) throw new Error('blocked')
+      values.set(key, value)
+    })
+    expect(() => importPersonalData({ favorites: ['replacement'], visited: ['new'] })).toThrow('blocked')
+    expect(JSON.parse(values.get(favoritesKey)!)).toEqual(['existing'])
+    expect(JSON.parse(values.get(memoriesKey)!).visited).toEqual(['old'])
+  })
+
+  it('reports when restoring data after a failed import also fails', () => {
+    const originalFavorites = JSON.stringify(['existing'])
+    const { values, setItem } = mockStorage({ [favoritesKey]: originalFavorites })
+    setItem.mockImplementation((key, value) => {
+      if (key === memoriesKey || (key === favoritesKey && value === originalFavorites)) throw new Error('blocked')
+      values.set(key, value)
+    })
+    expect(() => importPersonalData({ favorites: ['replacement'], visited: ['new'] })).toThrow(PersonalDataRollbackError)
+  })
+
+  it('exports current data and imports partial files without dropping other entries', () => {
+    mockStorage({
+      [favoritesKey]: JSON.stringify(['old']),
+      [memoriesKey]: JSON.stringify({ visited: ['visit'], ratings: { visit: 2 }, avoidVisited: false }),
+    })
+    expect(loadAllPersonalData()).toEqual({ favorites: ['old'], visited: ['visit'], ratings: { visit: 2 }, avoidVisited: false })
+    expect(importPersonalData({ favorites: ['new'] })).toEqual({ favorites: ['new'], visited: ['visit'], ratings: { visit: 2 }, avoidVisited: false })
+    expect(loadAllPersonalData().favorites).toEqual(['new'])
+    expect(() => importPersonalData({ favorites: null })).toThrow('Ungültige persönliche Daten')
+  })
+
+  it('reports read failures instead of replacing existing data with defaults', () => {
+    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked') } })
+    expect(() => loadFavorites()).toThrow('blocked')
   })
 })

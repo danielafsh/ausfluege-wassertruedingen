@@ -47,4 +47,17 @@ describe('Wikimedia station photos', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }))
     await expect(loadStationPhotos([source], [49, 10])).rejects.toThrow('HTTP 503')
   })
+
+  it('aborts the photo lookup without starting later requests', async () => {
+    const fetch = vi.fn((_url: URL, options: RequestInit) => new Promise((_resolve, reject) => {
+      options.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+    }))
+    vi.stubGlobal('fetch', fetch)
+    const controller = new AbortController()
+    const result = loadStationPhotos([source], [49, 10], controller.signal)
+    controller.abort()
+    await expect(result).rejects.toThrow('aborted')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch.mock.calls[0][1]).toMatchObject({ signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
+  })
 })

@@ -11,6 +11,7 @@ export interface Poi {
   website: string
   openingHours: string
   description: string
+  descriptionSource: 'osm' | 'wikipedia' | null
   wikipediaUrl: string
   hikeKm?: number
 }

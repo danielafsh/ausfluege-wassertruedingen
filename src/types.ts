@@ -20,6 +20,8 @@ export interface Destination {
   place: string
   region: string
   description: string
+  descriptionSource?: 'osm' | 'wikipedia' | null
+  wikipediaUrl?: string
   coordinates: [number, number]
   interests: Interest[]
   seasons: Season[]

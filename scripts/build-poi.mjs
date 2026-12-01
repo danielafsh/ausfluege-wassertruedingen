@@ -66,7 +66,10 @@ const kept = raw.filter(keep)
 const cache = await readJson(CACHE, {})
 await fetchExtracts(kept.filter((item) => item.wikipedia?.lang === 'de').map((item) => item.wikipedia.title), cache)
 
-const items = kept.map((item) => ({
+const items = kept.map((item) => {
+  const wikiDescription = item.wikipedia?.lang === 'de' ? cache[item.wikipedia.title] ?? '' : ''
+  const description = item.description || wikiDescription
+  return {
   id: item.id,
   name: item.name,
   category: item.category,
@@ -76,14 +79,20 @@ const items = kept.map((item) => ({
   distanceKm: item.distanceKm,
   website: item.website,
   openingHours: item.openingHours,
-  description: item.description || (item.wikipedia?.lang === 'de' ? cache[item.wikipedia.title] ?? '' : ''),
+  description,
+  descriptionSource: item.description ? 'osm' : wikiDescription ? 'wikipedia' : null,
   wikipediaUrl: item.wikipedia ? `https://${item.wikipedia.lang}.wikipedia.org/wiki/${encodeURIComponent(item.wikipedia.title.replaceAll(' ', '_'))}` : '',
   ...(item.hikeKm ? { hikeKm: item.hikeKm } : {}),
-}))
+  }
+})
 
 await writeFile(OUT, JSON.stringify({
   generatedAt: new Date().toISOString().slice(0, 10),
   source: 'OpenStreetMap-Mitwirkende (ODbL), Wikipedia (CC BY-SA)',
+  descriptionLicenses: {
+    osm: 'https://www.openstreetmap.org/copyright',
+    wikipedia: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  },
   items,
 }))
 const counts = Object.groupBy(items, (item) => item.category)

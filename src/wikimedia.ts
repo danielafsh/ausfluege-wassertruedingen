@@ -27,8 +27,8 @@ interface WikidataResponse {
   entities?: Record<string, { claims?: Record<string, { mainsnak?: { datavalue?: { value?: string } } }[]> }>
 }
 
-async function getJson<T>(url: URL): Promise<T> {
-  const response = await fetch(url)
+async function getJson<T>(url: URL, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
   if (!response.ok) throw new Error(`Wikimedia: HTTP ${response.status}`)
   const data = await response.json() as T & { error?: { info?: string } }
   if (data.error) throw new Error(data.error.info || 'Wikimedia-API-Fehler')
@@ -54,7 +54,7 @@ function httpsUrl(value: string, hostname: string): boolean {
   }
 }
 
-export async function loadStationPhotos(sources: string[], coordinates: Destination['coordinates']): Promise<StationPhoto[]> {
+export async function loadStationPhotos(sources: string[], coordinates: Destination['coordinates'], signal?: AbortSignal): Promise<StationPhoto[]> {
   const wikipedia = sources.find((source) => {
     try {
       const url = new URL(source)
@@ -69,7 +69,7 @@ export async function loadStationPhotos(sources: string[], coordinates: Destinat
   const wiki = await getJson<{ query?: { pages?: WikipediaPage[] } }>(apiUrl('de.wikipedia.org', {
     action: 'query', formatversion: '2', prop: 'coordinates|pageimages|pageprops',
     piprop: 'name', redirects: '1', titles: title,
-  }))
+  }), signal)
   if (!Array.isArray(wiki.query?.pages)) throw new Error('Ungültige Wikipedia-Antwort')
   const page = wiki.query?.pages?.[0]
   const location = page?.coordinates?.[0]
@@ -80,7 +80,7 @@ export async function loadStationPhotos(sources: string[], coordinates: Destinat
   const entity = page.pageprops?.wikibase_item
   if (entity && /^Q\d+$/.test(entity)) {
     const data = await getJson<WikidataResponse>(
-      apiUrl('www.wikidata.org', { action: 'wbgetentities', props: 'claims', ids: entity }),
+      apiUrl('www.wikidata.org', { action: 'wbgetentities', props: 'claims', ids: entity }), signal,
     )
     if (!data.entities?.[entity]) throw new Error('Ungültige Wikidata-Antwort')
     const claims = data.entities?.[entity]?.claims
@@ -92,7 +92,7 @@ export async function loadStationPhotos(sources: string[], coordinates: Destinat
     if (typeof category === 'string' && category) {
       const members = await getJson<{ query?: { categorymembers?: { title?: string }[] } }>(apiUrl('commons.wikimedia.org', {
         action: 'query', formatversion: '2', list: 'categorymembers', cmtitle: `Category:${category}`, cmtype: 'file', cmlimit: '20',
-      }))
+      }), signal)
       if (!Array.isArray(members.query?.categorymembers)) throw new Error('Ungültige Commons-Kategorieantwort')
       for (const member of members.query?.categorymembers ?? []) {
         if (member.title && /^File:.*\.jpe?g$/i.test(member.title) && !/wappen|coat of arms/i.test(member.title)) {
@@ -107,7 +107,7 @@ export async function loadStationPhotos(sources: string[], coordinates: Destinat
     apiUrl('commons.wikimedia.org', {
       action: 'query', formatversion: '2', prop: 'imageinfo', iiprop: 'url|extmetadata|mime',
       iiurlwidth: '600', titles: unique.map((name) => `File:${name}`).join('|'),
-    }),
+    }), signal,
   )
   if (!Array.isArray(commons.query?.pages)) throw new Error('Ungültige Commons-Bildantwort')
 

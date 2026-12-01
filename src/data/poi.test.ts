@@ -3,11 +3,11 @@ import { filterPoi, loadPoi, type Poi } from './poi'
 
 const base: Poi = {
   id: 'a', name: 'Burg Test', category: 'Burgen & Schlösser', place: 'Ort', lat: 49, lon: 10, distanceKm: 20,
-  website: '', openingHours: '', description: 'Eine Burg', wikipediaUrl: '',
+  website: '', openingHours: '', description: 'Eine Burg', descriptionSource: 'osm', wikipediaUrl: '',
 }
 const items: Poi[] = [
   base,
-  { ...base, id: 'b', name: 'Hofladen', category: 'Shopping & Genuss', distanceKm: 80, description: '' },
+  { ...base, id: 'b', name: 'Hofladen', category: 'Shopping & Genuss', distanceKm: 80, description: '', descriptionSource: null },
 ]
 const all = { search: '', category: 'alle', maxDistanceKm: 100, onlyDescribed: false }
 
@@ -26,5 +26,14 @@ describe('Ortsdatenbank', () => {
     expect(categories.has('Wanderungen')).toBe(true)
     expect(categories.has('Shopping & Genuss')).toBe(true)
     expect(data.items.every((item) => item.distanceKm <= 100)).toBe(true)
+  })
+
+  it('identifies the source of every description and links Wikipedia excerpts', async () => {
+    const data = await loadPoi()
+    for (const item of data.items) {
+      if (!item.description) expect(item.descriptionSource).toBeNull()
+      else if (item.descriptionSource === 'wikipedia') expect(item.wikipediaUrl).toMatch(/^https:\/\/de\.wikipedia\.org\/wiki\//)
+      else expect(item.descriptionSource).toBe('osm')
+    }
   })
 })

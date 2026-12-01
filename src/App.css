@@ -78,6 +78,8 @@
 .attraction-card .attraction-place { color:var(--green); margin:0; font-weight:700; }
 .attraction-card .attraction-note { background:#f7f8f3; padding:10px; border-radius:5px; }
 .attraction-source a, .attraction-links a { color:var(--green); text-decoration:underline; }
+.text-source { font-size:12px; color:var(--muted); line-height:1.5; }
+.text-source a, .section > p a { color:var(--green); text-decoration:underline; }
 .attraction-links { display:flex; flex-wrap:wrap; gap:14px; font-size:12px; font-weight:700; }
 .empty { max-width:1180px; margin:30px auto; background:white; border-radius:8px; padding:50px; text-align:center; color:var(--muted); }
 .favorites-page { min-height:60vh; }
@@ -86,6 +88,7 @@ footer { min-height:140px; background:var(--green-dark); color:white; display:fl
 footer .brand-mark,footer .brand strong { color:white; border-color:white; }
 footer .brand small { color:#cad5ce; }
 footer p { font-size:12px; color:#cad5ce; }
+footer p a { text-decoration:underline; }
 .footer-actions { display:flex; gap:12px; }
 .footer-actions button,.footer-actions label { background:transparent; border:1px solid rgba(255,255,255,.35); color:white; border-radius:5px; padding:9px 12px; font-size:11px; cursor:pointer; }
 .footer-actions input { display:none; }
